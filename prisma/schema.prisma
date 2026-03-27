@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+enum SimulationStatus {
+  DRAFT
+  SIMULATED
+  CLOSED
+  ARCHIVED
+}
+
+model User {
+  id          String       @id @default(cuid())
+  name        String
+  email       String       @unique
+  password    String?
+  role        UserRole     @default(OPERATOR)
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  simulations Simulation[]
+}
+
+model Supplier {
+  id          String           @id @default(cuid())
+  name        String
+  country     String?
+  currency    String?          @default("USD")
+  avgTerm     String?
+  contact     String?
+  email       String?
+  phone       String?
+  notes       String?
+  active      Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  items       SimulationItem[]
+}
+
+model NcmRule {
+  id             String    @id @default(cuid())
+  code           String
+  description    String
+  iiRate         Decimal   @db.Decimal(8, 4)
+  ipiRate        Decimal   @db.Decimal(8, 4)
+  pisRate        Decimal   @db.Decimal(8, 4)
+  cofinsRate     Decimal   @db.Decimal(8, 4)
+  icmsRate       Decimal   @db.Decimal(8, 4)
+  fiscalNote     String?
+  validFrom      DateTime?
+  validTo        DateTime?
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Simulation {
+  id                 String             @id @default(cuid())
+  numberDi           String?
+  exchangeDate       DateTime?
+  diDate             DateTime?
+  invoiceNumber      String?
+  modal              String?
+  currency           String             @default("USD")
+  exchangeRemittance Decimal            @db.Decimal(12, 6)
+  exchangeDi         Decimal            @db.Decimal(12, 6)
+  exchangeFreight    Decimal            @db.Decimal(12, 6)
+  freightValue       Decimal            @db.Decimal(14, 2)
+  insuranceValue     Decimal            @db.Decimal(14, 2)
+  afrmmValue         Decimal            @db.Decimal(14, 2)
+  localExpenses      Decimal            @db.Decimal(14, 2)
+  useNcmTable        Boolean            @default(true)
+  applyIi            Boolean            @default(true)
+  applyIpi           Boolean            @default(true)
+  applyPis           Boolean            @default(true)
+  applyCofins        Boolean            @default(true)
+  applyIcms          Boolean            @default(true)
+  defaultIiRate      Decimal            @db.Decimal(8, 4)
+  defaultIpiRate     Decimal            @db.Decimal(8, 4)
+  defaultPisRate     Decimal            @db.Decimal(8, 4)
+  defaultCofinsRate  Decimal            @db.Decimal(8, 4)
+  defaultIcmsRate    Decimal            @db.Decimal(8, 4)
+  icmsReductionRate  Decimal            @db.Decimal(8, 4)
+  status             SimulationStatus   @default(DRAFT)
+  notes              String?
+  userId             String
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation(fields: [userId], references: [id])
+  items              SimulationItem[]
+  result             SimulationResult?
+}
+
+model SimulationItem {
+  id               String      @id @default(cuid())
+  simulationId     String
+  supplierId       String?
+  description      String
+  sku              String?
+  ncmCode          String?
+  quantity         Decimal     @db.Decimal(14, 3)
+  unit             String?     @default("UN")
+  unitForeignCost  Decimal     @db.Decimal(14, 4)
+  saleUnitPrice    Decimal?    @db.Decimal(14, 2)
+  unitWeight       Decimal?    @db.Decimal(14, 4)
+  unitVolume       Decimal?    @db.Decimal(14, 4)
+  notes            String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  simulation       Simulation  @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  supplier         Supplier?   @relation(fields: [supplierId], references: [id])
+}
+
+model SimulationResult {
+  id            String      @id @default(cuid())
+  simulationId  String      @unique
+  totalCost     Decimal     @db.Decimal(14, 2)
+  totalRevenue  Decimal     @db.Decimal(14, 2)
+  totalProfit   Decimal     @db.Decimal(14, 2)
+  totalMargin   Decimal     @db.Decimal(8, 4)
+  totalIi       Decimal     @db.Decimal(14, 2)
+  totalIpi      Decimal     @db.Decimal(14, 2)
+  totalPis      Decimal     @db.Decimal(14, 2)
+  totalCofins   Decimal     @db.Decimal(14, 2)
+  totalIcms     Decimal     @db.Decimal(14, 2)
+  memoryJson    Json
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  simulation    Simulation  @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+}
